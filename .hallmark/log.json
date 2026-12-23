@@ -1,0 +1,28 @@
+[
+ {
+  "shape": "app screen",
+  "scope": "app",
+  "theme": "arcade",
+  "axes": "dark/system-sans/ember-and-acid",
+  "hero": "live scoreboard and delivery sequence",
+  "nav": "compact top bar",
+  "footer": "project status link",
+  "imagery": "none, match data is the content",
+  "photos": [],
+  "entry": "match centre with persistent ball feed",
+  "fingerprint": "score-feed-prediction-chat-ask",
+  "sections": [
+   "scoreboard",
+   "ball feed",
+   "predictions",
+   "ask",
+   "leaderboard",
+   "chat"
+  ],
+  "signature": "live delivery sequence",
+  "waived": [],
+  "prompt": "Krikbuzz Live match centre",
+  "date": "2026-12-23",
+  "mode": "build"
+ }
+]
