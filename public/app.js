@@ -3,11 +3,17 @@ const tokenKey = 'krikbuzz-token';
 let token = sessionStorage.getItem(tokenKey);
 let currentUser = null;
 let socket = null;
+let teamA = 'India';
+let teamB = 'Australia';
+let currentInnings = 1;
 let lastSeq = 0;
 let legalBalls = 0;
 let currentRuns = 0;
 let currentWickets = 0;
 let ballHistory = [];
+let allLoadedBalls = [];
+let feedExpanded = false;
+const collapsedFeedCount = 6;
 let predictionBucket = '6-10';
 let authMode = 'login';
 
@@ -27,7 +33,7 @@ function api(path, options = {}) {
     return body;
   });
 }
-function bucketDistance(a, b) { const order = ['0-5', '6-10', '11+']; return Math.abs(order.indexOf(a) - order.indexOf(b)); }
+function teamCode(name) { return name.slice(0, 3).toUpperCase(); }
 
 function renderBall(ball, prepend = true) {
   const label = ball.wicket ? 'OUT' : Number(ball.batterRuns) + Number(ball.extras);
@@ -37,21 +43,63 @@ function renderBall(ball, prepend = true) {
   wrapper.dataset.seq = ball.seq;
   wrapper.innerHTML = `<div class="delivery-over">${ball.over}.${ball.ball}</div><div><p class="delivery-headline"></p><p class="delivery-copy"></p></div><span class="delivery-result"></span>`;
   wrapper.querySelector('.delivery-headline').textContent = detail;
-  wrapper.querySelector('.delivery-copy').textContent = `${ball.batter} faces ${ball.bowler}${ball.dismissal ? ` · ${ball.dismissal}` : ''}`;
+  wrapper.querySelector('.delivery-copy').textContent = `Inn ${ball.innings} · ${ball.batter} faces ${ball.bowler}${ball.dismissal ? ` · ${ball.dismissal}` : ''}`;
   const result = wrapper.querySelector('.delivery-result');
   result.textContent = ball.wicket ? 'OUT' : `${label}${ball.extraType ? ` ${ball.extraType}` : label === 1 ? ' run' : ' runs'}`;
   if (ball.wicket) result.classList.add('wicket'); else if (Number(ball.batterRuns) >= 4) result.classList.add('boundary');
   if (prepend) feedList.prepend(wrapper); else feedList.append(wrapper);
-  while (feedList.children.length > 30) feedList.lastElementChild.remove();
+  const maxItems = feedExpanded ? 30 : collapsedFeedCount;
+  while (feedList.children.length > maxItems) feedList.lastElementChild.remove();
+}
+
+function renderFeedList() {
+  feedList.classList.toggle('is-expanded', feedExpanded);
+  const toggle = $('#feed-toggle');
+  if (toggle) {
+    toggle.setAttribute('aria-expanded', String(feedExpanded));
+    toggle.textContent = feedExpanded ? 'Collapse' : `Expand (${Math.min(allLoadedBalls.length, 30)})`;
+  }
+  feedList.replaceChildren();
+  const visibleCount = feedExpanded ? 30 : collapsedFeedCount;
+  if (!allLoadedBalls.length) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-state';
+    empty.textContent = 'No deliveries are stored yet. The demo simulator will add the first ball shortly.';
+    feedList.append(empty);
+    return;
+  }
+  for (const ball of allLoadedBalls.slice(-visibleCount).reverse()) renderBall(ball, false);
+}
+
+function renderSummary(summary) {
+  if (!summary) return;
+  const panel = $('#summary-panel');
+  panel.classList.remove('is-hidden');
+  $('#summary-heading').textContent = `Innings ${summary.innings} summary · ${summary.battingTeam}`;
+  $('#summary-badge').textContent = summary.source === 'ai' ? 'AI recap' : 'Match recap';
+  $('#summary-text').textContent = summary.summary;
+  const list = $('#summary-highlights');
+  list.replaceChildren(...(summary.highlights || []).map(text => {
+    const li = document.createElement('li');
+    li.textContent = text;
+    return li;
+  }));
 }
 
 function renderScore() {
   for (const selector of ['#runs', '#wickets', '#overs', '#run-rate']) { $(selector).classList.remove('loading-value'); $(selector).removeAttribute('aria-label'); }
+  const batting = currentInnings % 2 === 1 ? teamA : teamB;
+  const bowling = currentInnings % 2 === 1 ? teamB : teamA;
+  $('#batting-team').textContent = batting;
+  $('#batting-crest').textContent = teamCode(batting);
+  $('#bowling-team').textContent = bowling;
+  $('#bowling-crest').textContent = teamCode(bowling);
+  $('#innings-label').textContent = `Innings ${currentInnings}`;
   $('#runs').textContent = currentRuns;
   $('#wickets').textContent = currentWickets;
   $('#overs').textContent = `${Math.floor(legalBalls / 6)}.${legalBalls % 6}`;
   $('#run-rate').textContent = legalBalls ? (currentRuns / (legalBalls / 6)).toFixed(2) : '0.00';
-  $('#score-caption').textContent = `${ballHistory.length} deliveries stored · sequence ${lastSeq}`;
+  $('#score-caption').textContent = `Innings ${currentInnings} · sequence ${lastSeq}`;
   $('#feed-seq').textContent = `Ball ${lastSeq} · sequence is current`;
   $('#last-balls').replaceChildren(...ballHistory.slice(-6).map(ball => {
     const chip = document.createElement('span');
@@ -60,39 +108,65 @@ function renderScore() {
     return chip;
   }));
   const targetOver = ballHistory.length ? Number(ballHistory.at(-1).over) + 1 : 1;
-  $('#prediction-over').textContent = `Over ${targetOver}`;
+  $('#prediction-over').textContent = `Inn ${currentInnings} · Over ${targetOver}`;
 }
 
 function applyBall(ball, historical = false) {
   const seq = Number(ball.seq);
   if (!Number.isSafeInteger(seq) || seq <= lastSeq) return;
+  const ballInnings = Number(ball.innings || 1);
+  if (ballInnings > currentInnings) {
+    currentInnings = ballInnings;
+    currentRuns = 0;
+    currentWickets = 0;
+    legalBalls = 0;
+    ballHistory = [];
+  }
   lastSeq = seq;
-  currentRuns += Number(ball.batterRuns || 0) + Number(ball.extras || 0);
-  if (ball.wicket) currentWickets += 1;
-  if (ball.legal) legalBalls += 1;
-  ballHistory.push(ball);
+  allLoadedBalls.push(ball);
+  if (allLoadedBalls.length > 60) allLoadedBalls = allLoadedBalls.slice(-60);
+  if (ballInnings === currentInnings) {
+    currentRuns += Number(ball.batterRuns || 0) + Number(ball.extras || 0);
+    if (ball.wicket) currentWickets += 1;
+    if (ball.legal) legalBalls += 1;
+    ballHistory.push(ball);
+  }
   if (!historical) {
     if (feedList.querySelector('.empty-state')) feedList.replaceChildren();
     renderBall(ball, true);
+    const toggle = $('#feed-toggle');
+    if (toggle && !feedExpanded) toggle.textContent = `Expand (${Math.min(allLoadedBalls.length, 30)})`;
     $('#match-status').textContent = 'Live · connected';
   }
   renderScore();
 }
 
 async function loadHistory() {
-  const { balls } = await api(`/api/matches/${matchId}/balls?since=0`);
-  for (const ball of balls) {
-    applyBall(ball, true);
+  const matches = await api('/api/matches');
+  const match = matches.find(item => item.id === matchId);
+  if (match) {
+    teamA = match.teamA || teamA;
+    teamB = match.teamB || teamB;
+    currentInnings = Number(match.innings || 1);
+    currentRuns = Number(match.runs || 0);
+    currentWickets = Number(match.wickets || 0);
+    legalBalls = Number(match.legalBalls || 0);
+    lastSeq = Number(match.seq || 0);
   }
-  feedList.replaceChildren();
-  for (const ball of ballHistory.slice(-30).reverse()) renderBall(ball, false);
-  if (!balls.length) {
-    const empty = document.createElement('div');
-    empty.className = 'empty-state';
-    empty.textContent = 'No deliveries are stored yet. The demo simulator will add the first ball shortly.';
-    feedList.append(empty);
-  }
+  const fetchSince = Math.max(0, lastSeq - 200);
+  const { balls } = await api(`/api/matches/${matchId}/balls?since=${fetchSince}`);
+  allLoadedBalls = balls.slice(-60);
+  ballHistory = balls.filter(ball => Number(ball.innings || 1) === currentInnings);
+  if (balls.length) lastSeq = Math.max(lastSeq, Number(balls.at(-1).seq));
+  renderFeedList();
   renderScore();
+}
+
+async function loadSummaries() {
+  try {
+    const { summaries } = await api(`/api/matches/${matchId}/summaries`);
+    if (summaries.length) renderSummary(summaries[0]);
+  } catch {}
 }
 
 function connectSocket() {
@@ -107,9 +181,12 @@ function connectSocket() {
       applyBall(data);
       refreshLeaderboard();
     } else if (data.type === 'commentary') {
+      const target = allLoadedBalls.find(ball => Number(ball.seq) === Number(data.seq));
+      if (target) target.commentary = data.text;
       const node = feedList.querySelector(`[data-seq="${data.seq}"] .delivery-headline`);
       if (node) node.textContent = data.text;
     } else if (data.type === 'chat') appendChat(data);
+    else if (data.type === 'innings_summary') renderSummary(data);
   });
   socket.addEventListener('close', () => { $('#match-status').textContent = 'Reconnecting…'; setTimeout(connectSocket, 1200); });
   socket.addEventListener('error', () => socket.close());
@@ -189,8 +266,8 @@ $('#predict-button').addEventListener('click', async () => {
   if (!token) { $('#auth-dialog').showModal(); message($('#auth-message'), 'Sign in to make a prediction.'); return; }
   const over = ballHistory.length ? Number(ballHistory.at(-1).over) + 1 : 1;
   try {
-    await api(`/api/matches/${matchId}/predictions`, { method: 'POST', body: JSON.stringify({ innings: 1, over, bucket: predictionBucket }) });
-    message($('#prediction-message'), `Prediction locked for over ${over}.`); refreshLeaderboard();
+    await api(`/api/matches/${matchId}/predictions`, { method: 'POST', body: JSON.stringify({ innings: currentInnings, over, bucket: predictionBucket }) });
+    message($('#prediction-message'), `Prediction locked for innings ${currentInnings}, over ${over}.`); refreshLeaderboard();
   } catch (error) { message($('#prediction-message'), error.message); }
 });
 
@@ -204,9 +281,36 @@ $('#chat-form').addEventListener('submit', async event => {
 
 $('#ask-form').addEventListener('submit', async event => {
   event.preventDefault();
-  const answer = $('#ask-answer'); answer.classList.remove('is-hidden'); answer.textContent = 'Checking stored match facts…';
+  const wrap = $('#ask-answer-wrap');
+  const answer = $('#ask-answer');
+  wrap.classList.remove('is-hidden');
+  answer.textContent = 'Checking stored match facts…';
   try { const result = await api(`/api/matches/${matchId}/ask`, { method: 'POST', body: JSON.stringify({ question: $('#ask-question').value }) }); answer.textContent = result.answer; }
   catch (error) { answer.textContent = error.message; }
+});
+
+$('#ask-dismiss').addEventListener('click', () => {
+  $('#ask-answer-wrap').classList.add('is-hidden');
+});
+
+$('#ask-minimize').addEventListener('click', () => {
+  const dock = $('#ask-dock');
+  const minimized = dock.classList.toggle('is-minimized');
+  const btn = $('#ask-minimize');
+  btn.setAttribute('aria-expanded', String(!minimized));
+  btn.setAttribute('aria-label', minimized ? 'Open Ask the match' : 'Minimize Ask the match');
+  btn.textContent = minimized ? '+' : '–';
+});
+
+$('#feed-toggle').addEventListener('click', () => {
+  feedExpanded = !feedExpanded;
+  renderFeedList();
+});
+
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') {
+    $('#ask-answer-wrap').classList.add('is-hidden');
+  }
 });
 
 setSignedIn(null);
@@ -223,6 +327,7 @@ await loadHistory().catch(error => {
   retry.addEventListener('click', () => loadHistory().catch(() => { copy.textContent = 'The feed is still unavailable. Check the server and try again.'; }));
   state.append(copy, retry); feedList.append(state);
 });
+loadSummaries();
 connectSocket();
 loadChat();
 refreshLeaderboard();

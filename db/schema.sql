@@ -63,3 +63,17 @@ CREATE TABLE IF NOT EXISTS ball_commentary (
   status TEXT NOT NULL DEFAULT 'ready',
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+CREATE TABLE IF NOT EXISTS innings_summaries (
+  match_id TEXT NOT NULL REFERENCES matches(id),
+  innings INTEGER NOT NULL,
+  batting_team TEXT NOT NULL,
+  runs INTEGER NOT NULL,
+  wickets INTEGER NOT NULL,
+  legal_balls INTEGER NOT NULL,
+  summary TEXT NOT NULL,
+  highlights JSONB NOT NULL,
+  source TEXT NOT NULL DEFAULT 'fallback',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (match_id, innings)
+);

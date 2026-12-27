@@ -19,28 +19,43 @@
     <section class="score-panel" aria-labelledby="match-title">
       <div class="score-top"><h1 id="match-title">India vs Australia</h1><span class="match-meta"><span id="match-live-dot"></span><span id="match-status">Connecting to demo match</span></span></div>
       <div class="score-main">
-        <div class="team-block"><div class="team-crest india">IND</div><div><p class="team-name">India</p><div class="team-score" aria-live="polite"><span id="runs" class="loading-value" aria-label="Loading runs"></span><small>/</small><span id="wickets" class="loading-value" aria-label="Loading wickets"></span></div><p class="team-overs"><span id="overs" class="loading-value" aria-label="Loading overs"></span> overs</p></div></div>
+        <div class="team-block"><div class="team-crest india" id="batting-crest">IND</div><div><p class="team-name" id="batting-team">India</p><div class="team-score" aria-live="polite"><span id="runs" class="loading-value" aria-label="Loading runs"></span><small>/</small><span id="wickets" class="loading-value" aria-label="Loading wickets"></span></div><p class="team-overs"><span id="overs" class="loading-value" aria-label="Loading overs"></span> overs</p></div></div>
         <div class="score-divider"><span>vs</span><strong>Run rate</strong><b id="run-rate" class="loading-value" aria-label="Loading run rate"></b></div>
-        <div class="team-block team-away"><div class="team-crest aus">AUS</div><div><p class="team-name">Australia</p><p class="team-note">First innings</p><p class="team-note" id="match-id">Demo match</p></div></div>
+        <div class="team-block team-away"><div class="team-crest aus" id="bowling-crest">AUS</div><div><p class="team-name" id="bowling-team">Australia</p><p class="team-note" id="innings-label">Innings 1</p><p class="team-note" id="match-id">Demo match</p></div></div>
       </div>
       <div class="score-bottom"><span id="score-caption">Waiting for the first delivery…</span><div class="last-balls" id="last-balls" aria-label="Recent deliveries"></div></div>
     </section>
 
     <div class="main-grid">
       <div class="main-column">
-        <section class="panel" aria-labelledby="feed-heading"><div class="panel-heading"><div class="tab-list"><h2 id="feed-heading">Ball-by-ball</h2><span class="live-tag">Live</span></div><span class="small-note" id="feed-seq">Waiting for deliveries</span></div><div class="feed-list" id="feed-list" aria-live="polite"><div class="loading-state">Loading the latest deliveries…</div></div></section>
-        <section class="panel ask-panel" aria-labelledby="ask-heading"><div class="panel-heading"><h2 id="ask-heading">Ask the match</h2></div><p class="body-copy">Get a quick answer from the deliveries recorded in this match.</p><form id="ask-form" class="inline-form"><label class="visually-hidden" for="ask-question">Your match question</label><input id="ask-question" name="question" placeholder="Who is the top scorer?" maxlength="500" required><button class="button primary">Ask</button></form><div class="answer is-hidden" id="ask-answer" role="status"></div></section>
+        <section class="panel" aria-labelledby="feed-heading"><div class="panel-heading"><div class="tab-list"><h2 id="feed-heading">Ball-by-ball</h2><span class="live-tag">Live</span></div><div class="heading-actions"><span class="small-note" id="feed-seq">Waiting for deliveries</span><button type="button" class="toggle-button" id="feed-toggle" aria-expanded="false" aria-controls="feed-list">Expand</button></div></div><div class="feed-list" id="feed-list" aria-live="polite"><div class="loading-state">Loading the latest deliveries…</div></div></section>
+        <section class="panel summary-panel is-hidden" id="summary-panel" aria-labelledby="summary-heading"><div class="panel-heading"><h2 id="summary-heading">Innings summary</h2><span class="over-chip" id="summary-badge">AI recap</span></div><p class="body-copy summary-lead" id="summary-text"></p><ul class="summary-highlights" id="summary-highlights"></ul></section>
       </div>
       <aside class="side-column">
         <section class="panel prediction-panel" aria-labelledby="prediction-heading"><div class="panel-heading"><h2 id="prediction-heading">Over prediction</h2><span class="over-chip" id="prediction-over">Over pending</span></div><p class="body-copy">Predict total runs in the next over.</p><div class="bucket-list" role="group" aria-label="Runs in the over"><button class="bucket" data-bucket="0-5" aria-pressed="false">0-5 <small>runs</small></button><button class="bucket selected" data-bucket="6-10" aria-pressed="true">6-10 <small>runs</small></button><button class="bucket" data-bucket="11+" aria-pressed="false">11+ <small>runs</small></button></div><div class="prediction-footer"><span>10 exact · 3 adjacent</span><button class="button primary" id="predict-button">Lock prediction</button></div><p class="inline-message" id="prediction-message" aria-live="polite"></p></section>
         <section class="panel" aria-labelledby="leaderboard-heading"><div class="panel-heading"><h2 id="leaderboard-heading">Leaderboard</h2><span class="small-note">This match</span></div><ol class="leaderboard" id="leaderboard"><li class="empty-state">Predictions will appear here.</li></ol></section>
-        <section class="panel chat-panel" aria-labelledby="chat-heading"><div class="panel-heading"><h2 id="chat-heading">Fan chat</h2><span class="small-note" id="chat-auth-hint">Sign in to join</span></div><div class="chat-messages" id="chat-messages" aria-live="polite"><p class="empty-state">Keep it friendly. Be the voice of the stands.</p></div><form class="chat-form" id="chat-form"><label class="sr-only" for="chat-text">Write a chat message</label><input id="chat-text" maxlength="500" placeholder="Say something…" required><button class="send-button" aria-label="Send message">Send</button></form><p class="inline-message" id="chat-message" aria-live="polite"></p></section>
+        <section class="panel chat-panel" aria-labelledby="chat-heading"><div class="panel-heading"><h2 id="chat-heading">Fan chat</h2><span class="small-note" id="chat-auth-hint">Sign in to join</span></div><div class="chat-messages" id="chat-messages" aria-live="polite"><p class="empty-state">Keep it friendly. Be the voice of the stands.</p></div><form class="chat-form" id="chat-form"><label class="visually-hidden" for="chat-text">Write a chat message</label><input id="chat-text" maxlength="500" placeholder="Say something…" required><button class="send-button" aria-label="Send message">Send</button></form><p class="inline-message" id="chat-message" aria-live="polite"></p></section>
       </aside>
     </div>
-    <footer class="site-footer"><span>Krikbuzz Live</span><span>Live score updates are stored delivery by delivery.</span><a href="/done.html">Project work log</a></footer>
+    <footer class="site-footer"><span>Krikbuzz Live</span><span>Live score updates are stored delivery by delivery.</span></footer>
   </main>
 
   <dialog class="auth-dialog" id="auth-dialog" aria-labelledby="auth-title"><form method="dialog" class="dialog-close-form"><button class="dialog-close" aria-label="Close sign in">×</button></form><h2 id="auth-title">Sign in to Krikbuzz</h2><p class="body-copy">Predictions and fan chat need an account.</p><div class="auth-tabs"><button type="button" class="auth-tab selected" data-auth-mode="login">Sign in</button><button type="button" class="auth-tab" data-auth-mode="signup">Create account</button></div><form id="auth-form"><label class="form-field is-hidden" id="name-field">Name<input id="auth-name" name="name" maxlength="80" autocomplete="name"></label><label class="form-field">Email<input id="auth-email" name="email" type="email" autocomplete="email" required></label><label class="form-field">Password<input id="auth-password" name="password" type="password" minlength="8" autocomplete="current-password" required></label><button class="button primary auth-submit" id="auth-submit">Sign in</button><p class="inline-message" id="auth-message" aria-live="polite"></p></form></dialog>
+  <div class="ask-dock" id="ask-dock" role="region" aria-label="Ask the match">
+    <div class="ask-dock-answer is-hidden" id="ask-answer-wrap" role="status" aria-live="polite">
+      <span id="ask-answer"></span>
+      <button type="button" class="ask-dismiss" id="ask-dismiss" aria-label="Dismiss answer">×</button>
+    </div>
+    <div class="ask-dock-bar">
+      <span class="ask-dock-label" id="ask-heading">Ask the match</span>
+      <form id="ask-form" class="ask-dock-form">
+        <label class="visually-hidden" for="ask-question">Your match question</label>
+        <input id="ask-question" name="question" placeholder="Top scorer, boundaries, over 3, or summary…" maxlength="500" required>
+        <button class="button primary">Ask</button>
+      </form>
+      <button type="button" class="ask-minimize" id="ask-minimize" aria-expanded="true" aria-controls="ask-form" aria-label="Minimize Ask the match">–</button>
+    </div>
+  </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>
