@@ -8,17 +8,14 @@ Every delivery is persisted with a monotonic sequence number before fan-out, str
 
 ## Highlights
 
-- **Sub-second WebSocket fan-out** — Live deliveries broadcast to all match subscribers at `/ws?matchId=<id>&since=<seq>`. Tested with **50 concurrent clients** receiving every ball well under 1 second (measured **3 ms** spread locally).
-- **Lossless reconnect replay** — Reconnecting clients pass their last seen `seq`; the server streams persisted missed balls in order while buffering live events, deduplicates by `seq`, and seamlessly switches to live delivery.
-- **Always-live looping demo match (`demo`)** — Built-in simulator emits a delivery every `2.5s`, counts legal balls only for overs/run rate, alternates **India** and **Australia** rosters each innings (`20` overs or `10` wickets per innings), and keeps `seq` monotonically increasing forever so replay never breaks.
-- **Predictions & live leaderboard** — Fans predict the next over's runs bucket (`0-5`, `6-10`, `11+`). Enforced server-side: one prediction per fan per over, locked once the over begins, scored automatically on over completion (or all-out) with **10** points for exact, **3** for adjacent, and **0** otherwise.
-- **Moderated real-time fan chat** — Live per-match chat with a sliding-window rate limit (**5 messages / 10 s**, HTTP `429`) and dual-layer moderation (local blocklist + LLM check, HTTP `422` for abusive or threatening content).
-- **Grounded AI everywhere (never blocks the feed)** — Works with any OpenAI-compatible provider (verified live with **OpenRouter** `openrouter/free`) and degrades gracefully to deterministic fallbacks when unconfigured:
-  - **Ball-by-ball commentary**: Deterministic fallback stored & broadcast immediately; LLM refines asynchronously using only the current delivery's structured fields (including `extraType` for wides/no-balls).
-  - **Innings summary (3 highlights)**: Persisted and broadcast immediately when an innings ends; LLM rewrites asynchronously and passes strict numeric validation before replacing the fallback.
-  - **Ask the match**: Queries PostgreSQL directly for the current score, run rate, top scorer, wickets, specific batter stats, fours/sixes/boundaries, specific over totals, latest delivery, and innings summaries. Refuses unsupported questions and verifies exact number/name preservation before returning any LLM-rephrased sentence.
-- **Auth & role-based access** — `scrypt` password hashing with per-user random salt, HS256 JWT Bearer auth with `timingSafeEqual` verification, and server-side `fan` / `admin` role enforcement.
-- **Responsive, accessible UI** — Mobile-first Arcade-inspired dark interface with a dynamic scoreboard, pulsing live indicator, collapsible ball-by-ball feed (6 compact / 30 expanded), live innings summary panel, persistent bottom **Ask the match** overlay dock with natural edge fade, loading/empty/error states, keyboard support (`Escape` dismiss, visible focus rings), `aria-live` regions, and `prefers-reduced-motion` support.
+- **Real-time updates** — Every ball streams over WebSockets in milliseconds (verified: **50 clients**, **3 ms** spread).
+- **No missed balls** — Reconnecting fans send their last `seq` and receive missed balls in order before live updates.
+- **Always-live demo match** — Simulates India vs Australia continuously (20 overs or 10 wickets per innings) with monotonic `seq`.
+- **Over predictions & leaderboard** — Predict `0-5`, `6-10`, or `11+` before an over starts; scored `10` exact / `3` adjacent.
+- **Moderated fan chat** — Live per-match chat with rate limiting (`5 msgs / 10 s`) and AI abuse filtering (`422`).
+- **Grounded AI** — Non-blocking ball commentary, 3-highlight innings summaries, and data-only **Ask the match** Q&A (with safe fallbacks).
+- **Auth & roles** — `scrypt` + JWT Bearer auth with server-enforced `fan` and `admin` permissions.
+- **Mobile-first UI** — Collapsible feed, live innings summary, floating **Ask the match** bar, and accessible keyboard/screen-reader support.
 
 ---
 
