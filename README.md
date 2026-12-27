@@ -34,24 +34,24 @@ flowchart LR
 
 ### Engineering walkthrough notes
 
-| Topic | How Krikbuzz Live handles it |
+| Topic | Answer |
 | --- | --- |
-| **How a reconnecting fan gets missed balls** | The client connects to `/ws?matchId=<id>&since=<lastSeq>`. The hub immediately attaches a live buffer (`_bufferLive`) while querying Postgres for `seq > since ORDER BY seq ASC`. Once persisted balls finish streaming, buffered events are sorted, deduplicated against the highest sent `seq`, drained, and live streaming resumes with zero gaps or duplicates. |
-| **How we stop the AI from inventing stats** | **Commentary** receives only the single delivery JSON (never match history). **Ask the match** executes parameterized SQL first, refuses unsupported intents, and only accepts LLM rephrasing if every number and key proper name matches the source sentence exactly. **Innings summaries** validate that the JSON contains exactly 3 highlights and that every number appears in the authoritative DB stats. |
-| **What breaks first at 100,000 fans** | A single Node process's in-memory `socketsByMatch` fan-out loop, `chatRate` Map, and direct PostgreSQL connection pool hits CPU/memory/DB connection limits first. Scaling path: Redis pub/sub across horizontally scaled stateless WS gateway nodes (G1), a shared Redis rate limiter, connection pooling (PgBouncer), read replicas/caching for `/balls`, `/matches`, and `/leaderboard`, and moving the simulator to a single leader worker. |
+| **Reconnect replay** | Client sends `since=<lastSeq>`. The hub buffers live events, streams missed balls (`seq > since`) from Postgres, deduplicates by `seq`, then switches to live. |
+| **No AI hallucinations** | Commentary only sees the current delivery. **Ask the match** queries Postgres first and rejects unsupported questions. LLM outputs are accepted only if every number matches the DB facts. |
+| **At 100,000 fans** | Single-node WS broadcast, in-memory rate limiting, and DB connections bottleneck first. Fix with Redis pub/sub, a Redis rate limiter, PgBouncer, read caching, and one simulator worker. |
 
 ---
 
 ## Tech Stack
 
-| Layer | Technology |
-| --- | --- |
-| **Backend** | Node.js 22.9+ (ESM), Express 5, `ws` |
-| **Database** | PostgreSQL 16 (Docker Compose) via `pg` |
-| **Frontend** | Vanilla HTML5, CSS3 (custom tokens), ES Modules (zero build step) |
-| **AI** | OpenAI-compatible Chat Completions (verified with OpenRouter `openrouter/free`) |
-| **Auth** | `node:crypto` (`scrypt` + HS256 JWT + `timingSafeEqual`) |
-| **Testing** | Built-in `node:test` + `node:assert/strict` (unit + integration + 50-client WS load) |
+| Layer        | Technology                                                                           |
+| ------------ | ------------------------------------------------------------------------------------ |
+| **Backend**  | Node.js 22.9+ (ESM), Express 5, `ws`                                                 |
+| **Database** | PostgreSQL 16 (Docker Compose) via `pg`                                              |
+| **Frontend** | Vanilla HTML5, CSS3 (custom tokens), ES Modules (zero build step)                    |
+| **AI**       | OpenAI-compatible Chat Completions (verified with OpenRouter `openrouter/free`)      |
+| **Auth**     | `node:crypto` (`scrypt` + HS256 JWT + `timingSafeEqual`)                             |
+| **Testing**  | Built-in `node:test` + `node:assert/strict` (unit + integration + 50-client WS load) |
 
 ---
 
@@ -85,19 +85,19 @@ npm run dev
 
 ## Environment Variables
 
-| Variable | Required | Default / Example | Purpose |
-| --- | --- | --- | --- |
-| `PORT` | No | `3000` | HTTP and WebSocket port |
-| `DATABASE_URL` | No | `postgres://krikbuzz:krikbuzz@localhost:5432/krikbuzz` | PostgreSQL connection string |
-| `JWT_SECRET` | Yes | *(generate random string)* | HMAC secret for signing Bearer JWTs |
-| `ADMIN_EMAIL` | Yes | `admin@krikbuzz.local` | Bootstrapped admin email |
-| `ADMIN_PASSWORD` | Yes | *(strong password)* | Bootstrapped admin password |
-| `ADMIN_NAME` | No | `Krikbuzz Admin` | Display name for admin user |
-| `INNINGS_OVERS` | No | `20` | Legal overs per innings before transition |
-| `SIMULATOR_INTERVAL_MS` | No | `2500` | Simulator cadence (`1000`–`3000` ms) |
-| `AI_BASE_URL` | No | `https://openrouter.ai/api/v1` | OpenAI-compatible base URL |
-| `AI_API_KEY` | No | *(empty = fallback mode)* | Provider API key (never commit `.env`) |
-| `AI_MODEL` | No | `openrouter/free` | Chat completions model ID |
+| Variable                | Required | Default / Example                                      | Purpose                                   |
+| ----------------------- | -------- | ------------------------------------------------------ | ----------------------------------------- |
+| `PORT`                  | No       | `3000`                                                 | HTTP and WebSocket port                   |
+| `DATABASE_URL`          | No       | `postgres://krikbuzz:krikbuzz@localhost:5432/krikbuzz` | PostgreSQL connection string              |
+| `JWT_SECRET`            | Yes      | _(generate random string)_                             | HMAC secret for signing Bearer JWTs       |
+| `ADMIN_EMAIL`           | Yes      | `admin@krikbuzz.local`                                 | Bootstrapped admin email                  |
+| `ADMIN_PASSWORD`        | Yes      | _(strong password)_                                    | Bootstrapped admin password               |
+| `ADMIN_NAME`            | No       | `Krikbuzz Admin`                                       | Display name for admin user               |
+| `INNINGS_OVERS`         | No       | `20`                                                   | Legal overs per innings before transition |
+| `SIMULATOR_INTERVAL_MS` | No       | `2500`                                                 | Simulator cadence (`1000`–`3000` ms)      |
+| `AI_BASE_URL`           | No       | `https://openrouter.ai/api/v1`                         | OpenAI-compatible base URL                |
+| `AI_API_KEY`            | No       | _(empty = fallback mode)_                              | Provider API key (never commit `.env`)    |
+| `AI_MODEL`              | No       | `openrouter/free`                                      | Chat completions model ID                 |
 
 > **OpenRouter latency note:** When `AI_BASE_URL` targets `openrouter.ai`, the server automatically sends `reasoning: { enabled: false }` and caps `max_tokens` so free-tier reasoning models respond quickly for live chat moderation and commentary.
 
@@ -105,22 +105,22 @@ npm run dev
 
 ## API Contract
 
-| Method | Endpoint | Auth | Description |
-| --- | --- | --- | --- |
-| `GET` | `/api/health` | Public | Returns `{ "status": "ok" }` (`503` if DB unreachable) |
-| `POST` | `/api/auth/signup` | Public | `{ email, password, name }` → `201 { token, user }` (role: `fan`) |
-| `POST` | `/api/auth/login` | Public | `{ email, password }` → `200 { token, user }` |
-| `GET` | `/api/auth/me` | Bearer | Returns the authenticated user |
-| `GET` | `/api/matches` | Public | Match list with latest innings score, `battingTeam`, `overs`, `runRate`, `maxOvers`, and `seq` |
-| `GET` | `/api/matches/:id/balls?since=<seq>&limit=<n>` | Public | Ordered deliveries with `seq > since` (`limit` default `5000`, max `50000`) |
-| `GET` | `/api/matches/:id/summaries` | Public | Completed innings summaries with 3 grounded highlights |
-| `POST` | `/api/matches/:id/predictions` | Bearer | `{ innings, over, bucket }` (`0-5` \| `6-10` \| `11+`); locked once over starts (`409`) |
-| `GET` | `/api/matches/:id/leaderboard` | Public | Ranked fan scores (`10` exact / `3` adjacent) |
-| `GET` | `/api/matches/:id/chat` | Public | Latest 50 chat messages for the match |
-| `POST` | `/api/matches/:id/chat` | Bearer | `{ text }`; rate-limited (`429`) and moderated (`422`) |
-| `POST` | `/api/matches/:id/ask` | Public | `{ question }` → `{ answer }` grounded in stored DB facts |
-| `POST` | `/api/matches/:id/simulate` | Admin | Manually advances one delivery (`403` for non-admin) |
-| `WS` | `/ws?matchId=<id>&since=<seq>` | Public | Replays missed balls in order, then streams `ball`, `commentary`, `chat`, and `innings_summary` JSON events |
+| Method | Endpoint                                       | Auth   | Description                                                                                                 |
+| ------ | ---------------------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/health`                                  | Public | Returns `{ "status": "ok" }` (`503` if DB unreachable)                                                      |
+| `POST` | `/api/auth/signup`                             | Public | `{ email, password, name }` → `201 { token, user }` (role: `fan`)                                           |
+| `POST` | `/api/auth/login`                              | Public | `{ email, password }` → `200 { token, user }`                                                               |
+| `GET`  | `/api/auth/me`                                 | Bearer | Returns the authenticated user                                                                              |
+| `GET`  | `/api/matches`                                 | Public | Match list with latest innings score, `battingTeam`, `overs`, `runRate`, `maxOvers`, and `seq`              |
+| `GET`  | `/api/matches/:id/balls?since=<seq>&limit=<n>` | Public | Ordered deliveries with `seq > since` (`limit` default `5000`, max `50000`)                                 |
+| `GET`  | `/api/matches/:id/summaries`                   | Public | Completed innings summaries with 3 grounded highlights                                                      |
+| `POST` | `/api/matches/:id/predictions`                 | Bearer | `{ innings, over, bucket }` (`0-5` \| `6-10` \| `11+`); locked once over starts (`409`)                     |
+| `GET`  | `/api/matches/:id/leaderboard`                 | Public | Ranked fan scores (`10` exact / `3` adjacent)                                                               |
+| `GET`  | `/api/matches/:id/chat`                        | Public | Latest 50 chat messages for the match                                                                       |
+| `POST` | `/api/matches/:id/chat`                        | Bearer | `{ text }`; rate-limited (`429`) and moderated (`422`)                                                      |
+| `POST` | `/api/matches/:id/ask`                         | Public | `{ question }` → `{ answer }` grounded in stored DB facts                                                   |
+| `POST` | `/api/matches/:id/simulate`                    | Admin  | Manually advances one delivery (`403` for non-admin)                                                        |
+| `WS`   | `/ws?matchId=<id>&since=<seq>`                 | Public | Replays missed balls in order, then streams `ball`, `commentary`, `chat`, and `innings_summary` JSON events |
 
 ---
 
@@ -134,9 +134,9 @@ npm test
 
 Latest verified run: **8/8 passed in 639 ms** (PostgreSQL running via `docker compose up -d`).
 
-| Suite | Coverage |
-| --- | --- |
-| [`tests/logic.test.mjs`](tests/logic.test.mjs) (7 unit tests) | Legal-ball overs, run rate rounding, bucket mapping & distance, `10`/`3`/`0` scoring, innings team alternation, wide/no-ball/boundary/wicket commentary, 3-highlight fallback summaries, and AI JSON hallucination rejection |
+| Suite                                                           | Coverage                                                                                                                                                                                                                                                                                                                                                                                       |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`tests/logic.test.mjs`](tests/logic.test.mjs) (7 unit tests)   | Legal-ball overs, run rate rounding, bucket mapping & distance, `10`/`3`/`0` scoring, innings team alternation, wide/no-ball/boundary/wicket commentary, 3-highlight fallback summaries, and AI JSON hallucination rejection                                                                                                                                                                   |
 | [`tests/api.test.mjs`](tests/api.test.mjs) (integration & load) | Health & matches, strict Bearer auth (`401`), signup/login/duplicate (`409`), fan vs admin RBAC (`403`/`201`), over-locking (`409`), real `10`/`3`/`0` DB scoring, innings completion + `innings_summary` WS event + transition to innings 2, Ask the Match (grounded + refusal), WS replay ordering, chat moderation (`422`), rate limit (`429`), and **50-client `< 1 s` WebSocket fan-out** |
 
 ---
