@@ -1,0 +1,36 @@
+services:
+  - type: web
+    name: krikbuzz-live
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: krikbuzz-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_EMAIL
+        value: admin@krikbuzz.local
+      - key: ADMIN_NAME
+        value: Krikbuzz Admin
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: INNINGS_OVERS
+        value: "20"
+      - key: SIMULATOR_INTERVAL_MS
+        value: "2500"
+      - key: AI_BASE_URL
+        value: https://openrouter.ai/api/v1
+      - key: AI_MODEL
+        value: openrouter/free
+      - key: AI_API_KEY
+        sync: false
+
+databases:
+  - name: krikbuzz-db
+    databaseName: krikbuzz
+    user: krikbuzz
+    plan: free
+    postgresMajorVersion: "16"

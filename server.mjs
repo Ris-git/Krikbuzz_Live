@@ -21,7 +21,13 @@ const port = Number(process.env.PORT || 3000);
 const jwtSecret = process.env.JWT_SECRET || 'local-development-only-change-me';
 const inningsOvers = Math.max(1, Number(process.env.INNINGS_OVERS || 20));
 const maxLegalBallsPerInnings = inningsOvers * 6;
-const pool = new Pool({ connectionString: process.env.DATABASE_URL || 'postgres://krikbuzz:krikbuzz@localhost:5432/krikbuzz' });
+const databaseUrl = process.env.DATABASE_URL || 'postgres://krikbuzz:krikbuzz@localhost:5432/krikbuzz';
+const pgSslMode = (process.env.PGSSLMODE || '').toLowerCase();
+const useSsl = pgSslMode === 'require' || pgSslMode === 'verify-full' || /[?&]sslmode=(require|verify-full)/i.test(databaseUrl);
+const pool = new Pool({
+  connectionString: databaseUrl,
+  ...(useSsl ? { ssl: { rejectUnauthorized: pgSslMode === 'verify-full' } } : {}),
+});
 const app = express();
 const socketsByMatch = new Map();
 const chatRate = new Map();
