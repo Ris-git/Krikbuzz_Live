@@ -2,6 +2,8 @@
 
 **Real-time, mobile-first cricket match centre built for low-latency fan experiences, lossless reconnect replay, grounded AI, and interactive over predictions.**
 
+**Live Demo:** [https://krikbuzz-live-rfd4.onrender.com](https://krikbuzz-live-rfd4.onrender.com)
+
 Every delivery is persisted with a monotonic sequence number before fan-out, streamed over WebSockets to connected fans in milliseconds, enriched asynchronously with AI commentary, and capped at each innings' end with an AI-generated summary and three highlights.
 
 ---
